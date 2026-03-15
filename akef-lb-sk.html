@@ -1,0 +1,398 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Gaming Leaderboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .toggle-button {
+            background: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: 0.3s;
+        }
+
+        .toggle-button:hover {
+            background: #f0f0f0;
+        }
+
+        .leaderboard {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .leaderboard-header {
+            background: linear-gradient(135deg, #79487a 0%, #54487a 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .leaderboard-header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .leaderboard-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .arknights-text {
+            background: linear-gradient(90deg, #000000 0%, #383301 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .slovakia-text {
+            background: linear-gradient(90deg, #ffffff 0%, #6998ff 50%, #ff6973 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .table-row {
+            display: grid;
+            grid-template-columns: 60px 1fr 100px 100px;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.3s;
+            gap: 20px;
+        }
+
+        .table-row:hover {
+            background: #f5f5f5;
+        }
+
+        .table-row.header {
+            background: #f9f9f9;
+            font-weight: bold;
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .rank-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rank {
+            font-weight: bold;
+            font-size: 18px;
+            color: #363636;
+        }
+
+        .rank-1 {
+            color: #ffb300;
+            font-size: 26px;
+        }
+
+        .rank-2 {
+            color: #C0C0C0;
+            font-size: 22px;
+        }
+
+        .rank-3 {
+            color: #CD7F32;
+            font-size: 20px;
+        }
+
+        .flag {
+            font-size: 20px;
+        }
+
+        .player-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .player-id {
+            color: #999;
+            font-size: 14px;
+            margin-left: 8px;
+            font-weight: normal;
+        }
+
+        .score-column {
+            text-align: center;
+            font-weight: bold;
+            color: #8400ff;
+            font-size: 16px;
+        }
+
+        .score2-column {
+            text-align: center;
+            font-weight: bold;
+            color: #cf94ff;
+            font-size: 16px;
+        }
+
+        .footer {
+            text-align: center;
+            color: #2C1C47;
+        }
+
+        @media (max-width: 768px) {
+            .table-row {
+                grid-template-columns: 50px 1fr 80px 80px;
+                gap: 10px;
+                padding: 10px 15px;
+                font-size: 14px;
+            }
+
+            .leaderboard-header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="backgroundCanvas"></canvas>
+
+    <div class="container">
+        <button class="toggle-button" onclick="togglePlayerIds()">Show Player IDs</button>
+
+        <div class="leaderboard">
+            <div class="leaderboard-header">
+                <h1><span class="arknights-text">Arknights: Endfield</span> Leaderboard | 🇸🇰 <span class="slovakia-text">SLOVAKIA</span></h1>
+                <p>Top 25 Overall Players</p>
+            </div>
+
+            <div id="leaderboardContent"></div>
+        </div>
+
+        <div class="footer">
+            Managed by akef-lb-sk | Leaderboard is manually updated Weekly on Sunday at 00:00 UTC. | E-Mail: pinkyvonne19@gmail.com for more info and / or help regarding placement on the leaderboard.
+        </div>
+    </div>
+
+    <script>
+        function smoothstep(t) {
+            return t * t * (3 - 2 * t);
+        }
+
+        function perlin(x, y, seed) {
+            const n = Math.sin(x * 0.05 + y * 0.02 + seed) * 10000;
+            return n - Math.floor(n);
+        }
+
+        function smoothNoise(x, y, seed) {
+            const xi = Math.floor(x);
+            const yi = Math.floor(y);
+            const xf = x - xi;
+            const yf = y - yi;
+
+            const u = smoothstep(xf);
+            const v = smoothstep(yf);
+
+            const n00 = perlin(xi, yi, seed);
+            const n10 = perlin(xi + 1, yi, seed);
+            const n01 = perlin(xi, yi + 1, seed);
+            const n11 = perlin(xi + 1, yi + 1, seed);
+
+            const nx0 = n00 * (1 - u) + n10 * u;
+            const nx1 = n01 * (1 - u) + n11 * u;
+            return nx0 * (1 - v) + nx1 * v;
+        }
+
+        const canvas = document.getElementById('backgroundCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let time = 0;
+
+        function drawBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw lines with depth effect - fewer lines
+            const totalLines = 30;
+            const baseLineSpacing = canvas.height / totalLines;
+
+            for (let lineIndex = 0; lineIndex < totalLines; lineIndex++) {
+                const baseSeed = lineIndex * 1234.56;
+                
+                // Calculate depth (0 = background at top, 1 = foreground at bottom)
+                const depth = lineIndex / totalLines;
+                
+                // Simple vertical spacing - lines go from top to bottom
+                const baseY = lineIndex * baseLineSpacing;
+                
+                // Much faster speed for foreground lines - exponential increase
+                const speed = 0.00008 + Math.pow(depth, 2.2) * 0.003;
+                
+                // Opacity decreases with depth (foreground more transparent)
+                const opacity = 0.12 * (1 - depth * 0.7);
+                
+                // Line width increases with depth (foreground much bigger)
+                const lineWidth = 0.8 + depth * 4.5;
+                
+                // Wave amplitude increases with depth
+                const waveScale = 0.4 + depth * 1.8;
+                
+                ctx.lineWidth = lineWidth;
+                ctx.strokeStyle = `rgba(0, 0, 0, ${opacity})`;
+                ctx.beginPath();
+
+                let isFirst = true;
+                let prevY = baseY;
+                let prevSlope = 0;
+
+                for (let x = -canvas.width; x < canvas.width * 2; x += 5) {
+                    // Noise and wave patterns - scaled by depth
+                    const noise1 = smoothNoise(x * 0.008 + time * speed * 0.8, lineIndex * 0.2, baseSeed) * 32 * waveScale;
+                    const wave1 = Math.sin(x * 0.008 + time * speed * 0.4 + lineIndex * 0.5) * 22 * waveScale;
+                    
+                    let y = baseY + noise1 + wave1;
+                    
+                    // Smooth the slope to prevent sharp angles
+                    const currentSlope = (y - prevY) / 5;
+                    const maxSlopeChange = 0.2;
+                    const smoothSlope = prevSlope + Math.max(-maxSlopeChange, Math.min(maxSlopeChange, currentSlope - prevSlope));
+                    
+                    y = prevY + smoothSlope * 5;
+                    prevSlope = smoothSlope;
+                    prevY = y;
+
+                    if (isFirst) {
+                        ctx.moveTo(x, y);
+                        isFirst = false;
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            time += 1;
+            requestAnimationFrame(drawBackground);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        drawBackground();
+
+        // Leaderboard functionality
+        let showIds = false;
+
+        const players = [
+            { rank: 1, name: 'Mibbo', score: 9993, score2: '5,682', customId: '#2376' },
+            { rank: 2, name: 'Lucas987_', score: 9642, score2: '5,430', customId: '#4489' },
+            { rank: 3, name: 'AlankoS', score: 8701, score2: '4,877', customId: '#3309' },
+            { rank: 4, name: 'Mojnir', score: 8599, score2: '4,834', customId: '#2704' },
+            { rank: 5, name: 'Unkn0wnguyytw', score: 8456, score2: '4,803', customId: '#7795' },
+            { rank: 6, name: '_simon10', score: 8242, score2: '4,800', customId: '#6543' },
+            { rank: 7, name: 'FrostyBytee', score: 8231, score2: '4,770', customId: '#7090' },
+            { rank: 8, name: 'meowseph', score: 8212, score2: '4,734', customId: '#8883' },
+            { rank: 9, name: 'St0rmi', score: 8201, score2: '4,704', customId: '#1209' },
+            { rank: 10, name: 'BendokoN', score: 8134, score2: '4,655', customId: '#1039' },
+            { rank: 11, name: 'Sajmon', score: 8045, score2: '4,609', customId: '#1132' },
+            { rank: 12, name: 'NickelsonNoodles', score: 8032, score2: '4,601', customId: '#1209' },
+            { rank: 13, name: 'cuteCatgirl_', score: 8021, score2: '4,591', customId: '#9390' },
+            { rank: 14, name: 'un_visible', score: 8012, score2: '4,541', customId: '#4487' },
+            { rank: 15, name: 'X1r0x', score: 8001, score2: '4,540', customId: '#1506' },
+            { rank: 16, name: 'Domge', score: 7995, score2: '4,522', customId: '#8624' },
+            { rank: 17, name: 'Rutčky', score: 7934, score2: '4,499', customId: '#1984' },
+            { rank: 18, name: 'MrGoga121', score: 7893, score2: '4,467', customId: '#9887' },
+            { rank: 19, name: 'alexx', score: 7881, score2: '4,420', customId: '#3852' },
+            { rank: 20, name: 'Jebonnz', score: 7880, score2: '4,412', customId: '#1353' },
+            { rank: 21, name: 'Ghost0087', score: 7851, score2: '4,389', customId: '#9947' },
+            { rank: 22, name: 'Joseph4th', score: 7804, score2: '4,340', customId: '#2274' },
+            { rank: 23, name: 'uwuTwTuwuTwT', score: 7793, score2: '4,333', customId: '#7004' },
+            { rank: 24, name: 'mongroft', score: 7732, score2: '4,298', customId: '#1551' },
+            { rank: 25, name: 'Toblins', score: 7721, score2: '4,287', customId: '#1783' }
+        ];
+
+        function togglePlayerIds() {
+            showIds = !showIds;
+            const button = document.querySelector('.toggle-button');
+            button.textContent = showIds ? 'Hide Player IDs' : 'Show Player IDs';
+            renderLeaderboard();
+        }
+
+        function renderLeaderboard() {
+            const content = document.getElementById('leaderboardContent');
+            let html = '<div class="table-row header">' +
+                '<div class="rank-cell"><div class="rank">Rank</div></div>' +
+                '<div class="player-name">Player Name</div>' +
+                '<div class="score2-column">AIC</div>' +
+                '<div class="score-column">Overall</div>' +
+                '</div>';
+
+            players.forEach((player, index) => {
+                const rankClass = player.rank === 1 ? 'rank-1' : player.rank === 2 ? 'rank-2' : player.rank === 3 ? 'rank-3' : '';
+                const idDisplay = showIds ? `<span class="player-id">${player.customId}</span>` : '';
+                html += `
+                    <div class="table-row">
+                        <div class="rank-cell">
+                            <span class="flag">🇸🇰</span>
+                            <div class="rank ${rankClass}">${player.rank}</div>
+                        </div>
+                        <div class="player-name">${player.name}${idDisplay}</div>
+                        <div class="score2-column">${player.score2}</div>
+                        <div class="score-column">${player.score.toLocaleString()}</div>
+                    </div>
+                `;
+            });
+
+            content.innerHTML = html;
+        }
+
+        renderLeaderboard();
+    </script>
+</body>
+</html>
+
+
